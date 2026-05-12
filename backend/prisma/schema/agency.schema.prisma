@@ -1,0 +1,37 @@
+// ─── Agency Model ─────────────────────────────────────────────────────────────
+// One-to-one with User: a User with role = AGENCY owns exactly one Agency record.
+// Agencies create and manage tourism Packages.
+
+model Agency {
+  id            String       @id @default(uuid())
+  ownerId       String       @unique @map("owner_id")
+  name          String
+  slug          String       @unique
+  description   String?
+  logo          String?
+  coverImage    String?      @map("cover_image")
+  website       String?
+  contactEmail  String       @map("contact_email")
+  contactPhone  String       @map("contact_phone")
+  address       String?
+  city          String?
+  state         String?
+  country       String?
+  status        AgencyStatus @default(PENDING_VERIFICATION)
+  ratingAverage Float        @default(0) @map("rating_average")
+  ratingCount   Int          @default(0) @map("rating_count")
+
+  owner         User                 @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  packages      Package[]
+  documents     AgencyDocument[]
+  subscriptions AgencySubscription[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@index([slug])
+  @@index([status])
+  @@index([deletedAt], map: "idx_agencies_deleted_at")
+  @@map("agencies")
+}

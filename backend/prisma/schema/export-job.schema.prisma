@@ -1,0 +1,21 @@
+// ExportJob — tracks async CSV / Excel / PDF generation requests.
+// Created when a user triggers an export; worker updates status + documentId on completion.
+
+model ExportJob {
+  id             String          @id @default(uuid())
+  requestedById  String          @map("requested_by_id")
+  requestedBy    User            @relation(fields: [requestedById], references: [id])
+  type           DocumentType
+  format         DocumentFormat
+  filters        Json?                                     // serialised query params used for the export
+  status         ExportJobStatus @default(QUEUED)
+  errorMessage   String?         @map("error_message")
+  documentId     String?         @unique @map("document_id")
+  document       GeneratedDocument? @relation("DocumentJob", fields: [documentId], references: [id])
+  createdAt      DateTime        @default(now()) @map("created_at")
+  completedAt    DateTime?       @map("completed_at")
+
+  @@index([requestedById, status])
+  @@index([status, createdAt])
+  @@map("export_jobs")
+}

@@ -1,0 +1,68 @@
+// ─── Wallet & Wallet Transaction (Ledger) ────────────────────────────────────
+//
+// Ledger architecture:
+//   • `wallet_transactions` is the immutable journal — every credit / debit
+//     inserts exactly one row. Rows are NEVER updated or deleted (the
+//     `balanceAfter` snapshot makes amendments impossible without rewriting
+//     downstream rows, which the service layer refuses).
+//   • `wallets.balance` is a CACHED column for hot reads. WalletService updates
+//     it inside the SAME `$transaction` as the transaction insert, so the
+//     cached value is provably consistent with `SUM(amount)` at any read.
+//
+// Owner polymorphism:
+//   USER     — traveler wallets (refunds, future cashback, future referral)
+//   AGENCY   — agency wallets (booking payouts, subscription deductions)
+//   PLATFORM — single TripKar-owned wallet that collects platform fees
+//
+// Currency is per-row (not per-instance) so future multi-currency expansion
+// does not require a migration. Cross-currency transactions are out of scope.
+
+model Wallet {
+  id        String          @id @default(uuid())
+  ownerType WalletOwnerType @map("owner_type")
+  /// User.id when ownerType=USER/AGENCY (agency uses Agency.id semantically — see service);
+  /// for PLATFORM, this is the seeded sentinel value 'platform'.
+  ownerId   String          @map("owner_id")
+  /// CACHED running balance — kept in sync with SUM(transactions.amount) by
+  /// WalletService inside a single Prisma `$transaction`. Never write directly.
+  balance   Decimal         @default(0) @db.Decimal(14, 2)
+  currency  String          @default("INR")
+
+  transactions WalletTransaction[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  @@unique([ownerType, ownerId, currency], map: "uq_wallet_per_owner_currency")
+  @@index([ownerType])
+  @@map("wallets")
+}
+
+model WalletTransaction {
+  id          String                    @id @default(uuid())
+  walletId    String                    @map("wallet_id")
+  type        WalletTransactionType
+  category    WalletTransactionCategory
+  /// SIGNED amount (positive for CREDIT, negative for DEBIT). Storing the sign
+  /// makes `SUM(amount)` a one-shot reconciliation query.
+  amount      Decimal                   @db.Decimal(14, 2)
+  /// Snapshot of the wallet balance AFTER this transaction was applied.
+  /// Together with the strictly-monotone `id`, this is what makes amendments
+  /// impossible without rewriting downstream rows.
+  balanceAfter Decimal                  @db.Decimal(14, 2) @map("balance_after")
+  /// Loose typed reference to the originating row (Booking.id, Payment.id, …).
+  referenceType String?                 @map("reference_type")
+  referenceId   String?                 @map("reference_id")
+  description String?
+  /// Free-form metadata bag (gateway receipt id, plan code, …).
+  metadata    Json?
+
+  wallet Wallet @relation(fields: [walletId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([walletId, createdAt])
+  @@index([category])
+  @@index([referenceType, referenceId])
+  @@map("wallet_transactions")
+}

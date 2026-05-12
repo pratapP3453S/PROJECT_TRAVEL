@@ -1,0 +1,92 @@
+// ─── Post / Comment / Like / Hashtag Models ──────────────────────────────────
+// Travel social feed primitives. A Post belongs to a User, may contain images,
+// is tagged with location and Hashtags (M2M), and has a denormalized counter
+// pair (likeCount, commentCount) updated transactionally by the service layer.
+
+model Post {
+  id           String         @id @default(uuid())
+  authorId     String         @map("author_id")
+  content      String
+  images       String[]                          // array of permanent URLs
+  location     String?
+  visibility   PostVisibility @default(PUBLIC)
+  likeCount    Int            @default(0) @map("like_count")
+  commentCount Int            @default(0) @map("comment_count")
+
+  author   User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  comments Comment[]
+  likes    Like[]
+  hashtags PostHashtag[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@index([authorId])
+  @@index([visibility])
+  @@index([createdAt])
+  @@index([deletedAt], map: "idx_posts_deleted_at")
+  @@map("posts")
+}
+
+model Comment {
+  id       String  @id @default(uuid())
+  postId   String  @map("post_id")
+  authorId String  @map("author_id")
+  parentId String? @map("parent_id")
+  content  String
+
+  post    Post      @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author  User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parent  Comment?  @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies Comment[] @relation("CommentReplies")
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@index([postId])
+  @@index([authorId])
+  @@index([parentId])
+  @@index([deletedAt], map: "idx_comments_deleted_at")
+  @@map("comments")
+}
+
+model Like {
+  id     String @id @default(uuid())
+  postId String @map("post_id")
+  userId String @map("user_id")
+
+  post Post @relation(fields: [postId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([postId, userId], map: "uq_likes_post_user")
+  @@index([userId])
+  @@map("likes")
+}
+
+model Hashtag {
+  id   String @id @default(uuid())
+  tag  String @unique // stored lower-case, no leading '#'
+
+  posts PostHashtag[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([tag])
+  @@map("hashtags")
+}
+
+model PostHashtag {
+  postId    String @map("post_id")
+  hashtagId String @map("hashtag_id")
+
+  post    Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  hashtag Hashtag @relation(fields: [hashtagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, hashtagId])
+  @@index([hashtagId])
+  @@map("post_hashtags")
+}

@@ -1,0 +1,47 @@
+// ─── Payment Model ───────────────────────────────────────────────────────────
+//
+// One row per gateway interaction. The lifecycle is:
+//
+//   PENDING ──▶ REQUIRES_ACTION ──▶ SUCCEEDED ──▶ (terminal)
+//      │              │                    └────▶ REFUNDED (admin-driven)
+//      │              └──▶ FAILED          (terminal)
+//      └──▶ CANCELLED                       (terminal)
+//
+// PaymentService only ever moves a row forward; no row is ever deleted, so
+// gateway reconciliation can replay the audit trail end-to-end.
+//
+// Polymorphism:
+//   purpose = SUBSCRIPTION  → reference is AgencySubscription.id
+//   purpose = WALLET_TOPUP  → reference is Wallet.id
+//   purpose = BOOKING       → reference is Booking.id
+// `referenceType / referenceId` keep that loose so new purposes don't require
+// a schema change.
+
+model Payment {
+  id              String          @id @default(uuid())
+  provider        PaymentProvider
+  providerRef     String?         @unique @map("provider_ref")  // Stripe payment_intent / Razorpay order id
+  ownerUserId     String          @map("owner_user_id")          // who initiated the payment
+  purpose         PaymentPurpose
+  referenceType   String          @map("reference_type")
+  referenceId     String          @map("reference_id")
+  amount          Decimal         @db.Decimal(14, 2)
+  currency        String          @default("INR")
+  method          PaymentMethod?
+  status          PaymentStatus   @default(PENDING)
+  /// Whatever the gateway sent back — receipt id, signature, last4, etc.
+  /// Treated as opaque by application code; useful for support tooling.
+  gatewayPayload  Json?           @map("gateway_payload")
+  /// Webhook signature — captured for replay-protection on retries.
+  webhookSignature String?        @map("webhook_signature")
+  failureReason   String?         @map("failure_reason")
+  completedAt     DateTime?       @map("completed_at")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt      @map("updated_at")
+
+  @@index([ownerUserId])
+  @@index([purpose, status])
+  @@index([referenceType, referenceId])
+  @@map("payments")
+}

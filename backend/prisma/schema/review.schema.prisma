@@ -1,0 +1,25 @@
+// ─── Review Model ─────────────────────────────────────────────────────────────
+// Polymorphic review: targetType = PACKAGE | AGENCY, targetId references the
+// corresponding row id. Composite unique (authorId, targetType, targetId)
+// enforces one review per (user, target) pair.
+
+model Review {
+  id         String       @id @default(uuid())
+  authorId   String       @map("author_id")
+  targetType ReviewTarget @map("target_type")
+  targetId   String       @map("target_id")
+  rating     Int                                // 1..5 enforced at DTO layer
+  title      String?
+  content    String
+
+  author User @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@unique([authorId, targetType, targetId], map: "uq_reviews_author_target")
+  @@index([targetType, targetId])
+  @@index([deletedAt], map: "idx_reviews_deleted_at")
+  @@map("reviews")
+}

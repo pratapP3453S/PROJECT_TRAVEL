@@ -1,0 +1,18 @@
+// ─── Follow Model ─────────────────────────────────────────────────────────────
+// Directed M:N edge between Users. (followerId → followingId)
+// Composite unique prevents duplicate follows; self-follow prevented at service layer.
+
+model Follow {
+  id          String @id @default(uuid())
+  followerId  String @map("follower_id")
+  followingId String @map("following_id")
+
+  follower  User @relation("UserFollowing", fields: [followerId], references: [id], onDelete: Cascade)
+  following User @relation("UserFollowers", fields: [followingId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([followerId, followingId], map: "uq_follows_pair")
+  @@index([followingId])
+  @@map("follows")
+}

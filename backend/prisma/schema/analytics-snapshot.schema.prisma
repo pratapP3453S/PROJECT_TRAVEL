@@ -1,0 +1,17 @@
+// AnalyticsSnapshot — periodic point-in-time aggregations stored as JSON.
+// Written by the analytics cron; read by the analytics API to avoid expensive
+// real-time aggregation on every request.
+
+model AnalyticsSnapshot {
+  id          String   @id @default(uuid())
+  dimension   String                       // "agency" | "platform" | "package"
+  entityId    String?  @map("entity_id")  // agencyId / packageId; null for platform-level
+  period      String                       // "daily" | "monthly"
+  snapshotAt  DateTime @map("snapshot_at")
+  payload     Json                         // serialised metric bag (earnings, bookings, ratings, …)
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@unique([dimension, entityId, period, snapshotAt])
+  @@index([dimension, entityId, snapshotAt])
+  @@map("analytics_snapshots")
+}

@@ -1,0 +1,43 @@
+// ─── Package Model ────────────────────────────────────────────────────────────
+// Tourism package owned by an Agency. Travelers browse PUBLISHED packages and
+// place Bookings. Customizations are captured per-Booking, not on the Package.
+
+model Package {
+  id              String        @id @default(uuid())
+  agencyId        String        @map("agency_id")
+  title           String
+  slug            String        @unique
+  summary         String?
+  description     String
+  price           Decimal       @db.Decimal(10, 2)
+  durationDays    Int           @map("duration_days")
+  destinations    String[]                          // ordered list of city/place names
+  images          String[]
+  itinerary       Json?                             // [{ day: 1, title, details }]
+  inclusions      String[]
+  exclusions      String[]
+  maxGroupSize    Int           @default(20) @map("max_group_size")
+  status          PackageStatus @default(DRAFT)
+  ratingAverage   Float         @default(0) @map("rating_average")
+  ratingCount     Int           @default(0) @map("rating_count")
+  bookingCount    Int           @default(0) @map("booking_count")
+  /// Set when status moves to PUBLISHED. Used by the package-expiration cron.
+  publishedAt     DateTime?     @map("published_at")
+  /// Computed at publish-time from the active subscription's
+  /// `packageActiveDays`. Cron auto-archives when `now() > expiresAt`.
+  expiresAt       DateTime?     @map("expires_at")
+
+  agency   Agency    @relation(fields: [agencyId], references: [id], onDelete: Cascade)
+  bookings Booking[]
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@index([agencyId])
+  @@index([status])
+  @@index([slug])
+  @@index([expiresAt], map: "idx_packages_expires_at")
+  @@index([deletedAt], map: "idx_packages_deleted_at")
+  @@map("packages")
+}

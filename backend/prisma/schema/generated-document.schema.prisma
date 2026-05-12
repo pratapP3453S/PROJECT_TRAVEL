@@ -1,0 +1,21 @@
+// Generated document — every PDF / CSV / Excel file produced by the platform
+// is recorded here for audit, download history, and signed-URL generation.
+
+model GeneratedDocument {
+  id          String         @id @default(uuid())
+  type        DocumentType
+  format      DocumentFormat
+  ownerId     String         @map("owner_id")
+  ownerType   String         @map("owner_type")     // "user" | "agency" | "platform"
+  label       String                                 // human-readable name shown in UI
+  storageKey  String         @map("storage_key")    // path inside the storage bucket
+  sizeBytes   Int?           @map("size_bytes")
+  expiresAt   DateTime?      @map("expires_at")     // null = permanent
+  createdAt   DateTime       @default(now()) @map("created_at")
+
+  exportJob   ExportJob?     @relation("DocumentJob")
+
+  @@index([ownerId, ownerType])
+  @@index([type, createdAt])
+  @@map("generated_documents")
+}

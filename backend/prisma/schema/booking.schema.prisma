@@ -1,0 +1,30 @@
+// ─── Booking Model ────────────────────────────────────────────────────────────
+// Traveler-initiated booking against a Package. Holds snapshot pricing so
+// later Package edits do not retroactively change the contracted amount.
+
+model Booking {
+  id             String        @id @default(uuid())
+  packageId      String        @map("package_id")
+  travelerId     String        @map("traveler_id")
+  reference      String        @unique           // human-friendly TRP-XXXXXX
+  status         BookingStatus @default(PENDING)
+  travelDate     DateTime      @map("travel_date")
+  groupSize      Int           @default(1) @map("group_size")
+  totalAmount    Decimal       @db.Decimal(10, 2) @map("total_amount")
+  currency       String        @default("INR")
+  customizations Json?                              // free-form: { hotelTier, removeWaterSports, ... }
+  notes          String?
+
+  package  Package @relation(fields: [packageId], references: [id], onDelete: Restrict)
+  traveler User    @relation(fields: [travelerId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime  @default(now()) @map("created_at")
+  updatedAt DateTime  @updatedAt      @map("updated_at")
+  deletedAt DateTime?                 @map("deleted_at")
+
+  @@index([packageId])
+  @@index([travelerId])
+  @@index([status])
+  @@index([reference])
+  @@map("bookings")
+}
